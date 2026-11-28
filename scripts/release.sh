@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Publishes a GitHub release for the given version and bumps the Homebrew cask.
 # Usage: scripts/release.sh <version> <zip>     (normally via `make release`)
-# Requires: gh (authenticated), git push access to bymatheus/glance and bymatheus/homebrew-tap.
+# Requires: gh (authenticated), git push access to M2L-Product-Studio/glance and M2L-Product-Studio/homebrew-tap.
 set -euo pipefail
 
 VERSION="$1"
 ZIP="$2"
-REPO="bymatheus/glance"
-TAP_REPO="bymatheus/homebrew-tap"
+REPO="M2L-Product-Studio/glance"
+TAP_REPO="M2L-Product-Studio/homebrew-tap"
 TAG="v$VERSION"
 SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
 

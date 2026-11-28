@@ -8,6 +8,8 @@
 
 Native Swift · no Dock icon · no dependencies · ~160 KB
 
+A product by [M2L Product Studio](https://m2l.studio)
+
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-111?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)
 ![Universal](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-2AA8F2)
@@ -36,16 +38,16 @@ It shows how busy your CPU is and how much memory you're using, and it stays out
 ### Homebrew
 
 ```bash
-brew tap bymatheus/tap
-brew trust --cask bymatheus/tap/glance
-brew install --cask bymatheus/tap/glance
+brew tap m2l-product-studio/tap
+brew trust --cask m2l-product-studio/tap/glance
+brew install --cask m2l-product-studio/tap/glance
 ```
 
 `brew trust` is a one-time approval Homebrew asks for any cask outside its official repository.
 
 ### Download
 
-Grab `Glance-x.y.z.zip` from the [latest release](https://github.com/bymatheus/glance/releases/latest),
+Grab `Glance-x.y.z.zip` from the [latest release](https://github.com/M2L-Product-Studio/glance/releases/latest),
 unzip it and drag `Glance.app` to `/Applications`.
 
 ### Build from source
@@ -53,7 +55,7 @@ unzip it and drag `Glance.app` to `/Applications`.
 You need the Xcode Command Line Tools (`xcode-select --install`).
 
 ```bash
-git clone https://github.com/bymatheus/glance.git
+git clone https://github.com/M2L-Product-Studio/glance.git
 cd glance
 make install
 ```
@@ -124,4 +126,6 @@ swift scripts/make-icon.swift
 
 ## License
 
-[MIT](LICENSE) © Matheus Camargo Xavier
+[MIT](LICENSE) © [M2L Product Studio](https://m2l.studio)
+
+<sub>Built by [M2L Product Studio](https://m2l.studio): we build digital products with speed, clarity and scale.</sub>
