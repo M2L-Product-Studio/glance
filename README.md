@@ -33,6 +33,21 @@ It shows how busy your CPU is and how much memory you're using, and it stays out
 
 ## Install
 
+### Homebrew
+
+```bash
+brew tap bymatheus/tap
+brew trust --cask bymatheus/tap/glance
+brew install --cask bymatheus/tap/glance
+```
+
+`brew trust` is a one-time approval Homebrew asks for any cask outside its official repository.
+
+### Download
+
+Grab `Glance-x.y.z.zip` from the [latest release](https://github.com/bymatheus/glance/releases/latest),
+unzip it and drag `Glance.app` to `/Applications`.
+
 ### Build from source
 
 You need the Xcode Command Line Tools (`xcode-select --install`).
@@ -52,9 +67,11 @@ Other targets:
 | `make app`     | Builds `build/Glance.app`                      |
 | `make run`     | Builds and launches it from `build/`           |
 | `make install` | Builds and installs to `/Applications`         |
+| `make zip`     | Builds the release zip and prints its SHA-256  |
+| `make release` | Publishes a GitHub release and bumps the Homebrew cask (maintainers) |
 | `make clean`   | Removes build output                           |
 
-> **First launch:** the app is ad-hoc signed, not notarized. If macOS blocks it, right-click
+> **First launch (any method):** the app is ad-hoc signed, not notarized. If macOS blocks it, right-click
 > `Glance.app` → **Open**, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
 
 ## Resource usage

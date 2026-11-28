@@ -3,7 +3,10 @@ BUILD_DIR := build
 APP := $(BUILD_DIR)/$(APP_NAME).app
 SWIFT_FLAGS := -c release --arch arm64 --arch x86_64
 
-.PHONY: app run install clean
+VERSION := $(shell /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+ZIP := $(BUILD_DIR)/$(APP_NAME)-$(VERSION).zip
+
+.PHONY: app run install zip release clean
 
 # Builds a universal (Apple Silicon + Intel), ad-hoc signed .app bundle.
 app:
@@ -14,8 +17,20 @@ app:
 	@cp Resources/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	@cp "$$(swift build $(SWIFT_FLAGS) --show-bin-path)/$(APP_NAME)" $(APP)/Contents/MacOS/$(APP_NAME)
 	@strip -x $(APP)/Contents/MacOS/$(APP_NAME)
+	@xattr -cr $(APP)
 	@codesign --force --sign - $(APP)
 	@echo "Built $(APP)"
+
+# Release zip without extended attributes / AppleDouble files (they break the signature when unzipped).
+zip: app
+	@rm -f $(ZIP)
+	@ditto -c -k --norsrc --noextattr --noqtn --keepParent $(APP) $(ZIP)
+	@echo "Built $(ZIP)"
+	@shasum -a 256 $(ZIP)
+
+# Tags v$(VERSION), publishes the GitHub release and bumps the Homebrew cask.
+release: zip
+	@scripts/release.sh $(VERSION) $(ZIP)
 
 run: app
 	@pkill -x $(APP_NAME) || true
