@@ -15,7 +15,12 @@ A product by [M2L Product Studio](https://m2l.studio)
 ![Universal](https://img.shields.io/badge/Apple%20Silicon%20%2B%20Intel-universal-2AA8F2)
 ![License: MIT](https://img.shields.io/badge/license-MIT-6BF0B8)
 
-<img src="assets/preview.svg" width="640" alt="Glance in the menu bar with its menu open">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/preview-dark.png">
+  <img src="assets/preview-light.png" width="480" alt="Glance in the menu bar with its panel open: CPU, memory, pressure and swap on top, then the apps using the most CPU, with a quit button on the hovered row">
+</picture>
+
+<sub>Illustrative values.</sub>
 
 </div>
 
@@ -72,6 +77,7 @@ Other targets:
 | `make run`     | Builds and launches it from `build/`           |
 | `make install` | Builds and installs to `/Applications`         |
 | `make zip`     | Builds the release zip and prints its SHA-256  |
+| `make preview` | Regenerates the README screenshots from the panel code |
 | `make notarize` | Signs with Developer ID and notarizes (maintainers, see [docs/SIGNING.md](docs/SIGNING.md)) |
 | `make release` | Publishes a GitHub release and bumps the Homebrew cask (maintainers) |
 | `make clean`   | Removes build output                           |

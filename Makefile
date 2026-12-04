@@ -17,7 +17,7 @@ else
   CODESIGN := codesign --force --sign -
 endif
 
-.PHONY: app run install zip notarize release clean
+.PHONY: app run install zip notarize release preview clean
 
 # Builds a universal (Apple Silicon + Intel) .app bundle, signed with DEVELOPER_ID or ad-hoc.
 app:
@@ -65,6 +65,15 @@ install: app
 	@cp -R $(APP) /Applications/
 	@open /Applications/$(APP_NAME).app
 	@echo "Installed to /Applications/$(APP_NAME).app"
+
+# Regenerates the README screenshots from the real panel code (illustrative values).
+preview:
+	@mkdir -p $(BUILD_DIR)/preview
+	@cp scripts/render-preview.swift $(BUILD_DIR)/preview/main.swift # top-level code must live in main.swift
+	@cd Sources/Glance && swiftc -O -swift-version 5 -target arm64-apple-macos13.0 \
+		ProcessMonitor.swift PanelViewController.swift AppRowView.swift StatsView.swift SystemStats.swift \
+		../../$(BUILD_DIR)/preview/main.swift -o ../../$(BUILD_DIR)/render-preview
+	@$(BUILD_DIR)/render-preview assets
 
 clean:
 	@rm -rf .build $(BUILD_DIR)
