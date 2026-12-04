@@ -40,11 +40,12 @@ It shows how busy your CPU is and how much memory you're using, and it stays out
 
 ```bash
 brew tap m2l-product-studio/tap
-brew trust --cask m2l-product-studio/tap/glance
-brew install --cask m2l-product-studio/tap/glance
+brew trust m2l-product-studio/tap
+brew install --cask glance
 ```
 
-`brew trust` is a one-time approval Homebrew asks for any cask outside its official repository.
+`brew trust` is a one-time approval Homebrew asks for any tap outside its official repository.
+Update later with `brew upgrade --cask glance`.
 
 ### Download
 
@@ -71,11 +72,13 @@ Other targets:
 | `make run`     | Builds and launches it from `build/`           |
 | `make install` | Builds and installs to `/Applications`         |
 | `make zip`     | Builds the release zip and prints its SHA-256  |
+| `make notarize` | Signs with Developer ID and notarizes (maintainers, see [docs/SIGNING.md](docs/SIGNING.md)) |
 | `make release` | Publishes a GitHub release and bumps the Homebrew cask (maintainers) |
 | `make clean`   | Removes build output                           |
 
-> **First launch (any method):** the app is ad-hoc signed, not notarized. If macOS blocks it, right-click
-> `Glance.app` → **Open**, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
+> **First launch (any method):** Glance is not notarized by Apple yet, so macOS blocks it the first time.
+> Open **System Settings › Privacy & Security** and click **Open Anyway**, or run
+> `xattr -dr com.apple.quarantine /Applications/Glance.app`.
 
 ## Resource usage
 
