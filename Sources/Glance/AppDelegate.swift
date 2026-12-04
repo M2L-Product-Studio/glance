@@ -2,15 +2,18 @@ import AppKit
 import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// Seconds between samples. This is the main knob for resource usage.
     private let interval: TimeInterval = 2
 
     private let stats = SystemStats()
+    private let processes = ProcessMonitor()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let popover = NSPopover()
+    private let panel = PanelViewController()
     private var timer: Timer?
     private var lastTitle = ""
-    private var menuIsOpen = false
+    private var panelIsOpen = false
     private var lastCPU: CPUUsage?
     private var shownCPU: Int?
     private var shownCPUAt = Date.distantPast
@@ -19,24 +22,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let titleFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     private lazy var titleWidth: CGFloat = ceil(("CPU 100%  RAM 100%" as NSString).size(withAttributes: [.font: titleFont]).width)
 
-    private enum Row: Int { case cpu, cpuSplit, memory, app, wired, compressed, pressure, swap }
-    private let statsView = StatsView(rows: [
-        .init(label: "CPU", secondary: false),
-        .init(label: "User / System", secondary: true, separatorAfter: true),
-        .init(label: "Memory", secondary: false),
-        .init(label: "App", secondary: true),
-        .init(label: "Wired", secondary: true),
-        .init(label: "Compressed", secondary: true),
-        .init(label: "Pressure", secondary: true),
-        .init(label: "Swap", secondary: true),
-    ])
-    private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Fixed width sized for the widest value, so the menu bar never shifts as numbers change.
         statusItem.length = titleWidth + 8
-        statusItem.button?.imagePosition = .imageOnly
-        statusItem.menu = buildMenu()
+        if let button = statusItem.button {
+            button.imagePosition = .imageOnly
+            button.target = self
+            button.action = #selector(togglePanel)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
+        popover.contentViewController = panel
+        popover.behavior = .transient
+        popover.animates = false
+        popover.delegate = self
+        configurePanel()
 
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(self, selector: #selector(pause), name: NSWorkspace.screensDidSleepNotification, object: nil)
@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = stats.cpu() // reset the CPU delta so the first value after a pause is accurate
         let t = Timer(timeInterval: interval, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
         t.tolerance = interval / 4 // lets macOS coalesce wakeups
-        RunLoop.main.add(t, forMode: .common) // keep ticking while the menu is open
+        RunLoop.main.add(t, forMode: .common) // keep ticking while the panel is open
         timer = t
         tick()
     }
@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lastTitle = title
         }
 
-        if menuIsOpen { updateMenu(mem: mem) }
+        if panelIsOpen { refreshPanel(memory: mem) }
     }
 
     /// Pre-renders the title into a template bitmap. Handing the menu bar a ready-made image is
@@ -126,69 +126,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Int((min(max(fraction, 0), 1) * 100).rounded())
     }
 
-    // MARK: - Menu
+    // MARK: - Panel
 
-    private func buildMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.delegate = self
-
-        let statsItem = NSMenuItem()
-        statsItem.view = statsView
-        menu.addItem(statsItem)
-        menu.addItem(.separator())
-
-        loginItem.target = self
-        menu.addItem(loginItem)
-        menu.addItem(NSMenuItem(title: "Quit Glance", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        return menu
-    }
-
-    func menuWillOpen(_ menu: NSMenu) {
-        menuIsOpen = true
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        updateMenu(mem: stats.memory())
-    }
-
-    func menuDidClose(_ menu: NSMenu) {
-        menuIsOpen = false
-    }
-
-    private func updateMenu(mem: MemoryUsage?) {
-        let v = statsView
-        if let c = lastCPU {
-            v.set(Row.cpu.rawValue, "\(percent(c.total))%")
-            v.set(Row.cpuSplit.rawValue, "\(percent(c.user))% / \(percent(c.system))%")
+    private func configurePanel() {
+        panel.canQuit = { [unowned self] app in processes.canQuit(app) }
+        panel.onSortChanged = { [unowned self] in refreshPanel(memory: stats.memory(), sampleProcesses: false) }
+        panel.onQuitApp = { [unowned self] app in
+            app.terminate() // asks the app to quit normally, so it can offer to save documents
+            perform(#selector(refreshAfterQuit), with: nil, afterDelay: 1, inModes: [.common])
         }
-        if let m = mem {
-            v.set(Row.memory.rawValue, "\(gb(m.used)) / \(String(format: "%.0f", Double(m.total) / 1_073_741_824)) GB")
-            v.set(Row.app.rawValue, "\(gb(m.app)) GB")
-            v.set(Row.wired.rawValue, "\(gb(m.wired)) GB")
-            v.set(Row.compressed.rawValue, "\(gb(m.compressed)) GB")
+        panel.onToggleLogin = { [unowned self] in toggleLogin() }
+        panel.onOpenActivityMonitor = { [unowned self] in
+            popover.performClose(nil)
+            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"),
+                                               configuration: NSWorkspace.OpenConfiguration())
         }
-
-        let pressure = stats.pressure()
-        let color: NSColor = switch pressure {
-        case .normal: .systemGreen
-        case .warning: .systemOrange
-        case .critical: .systemRed
-        }
-        v.set(Row.pressure.rawValue, pressure.rawValue, color: color)
-        v.set(Row.swap.rawValue, swap(stats.swapUsed()))
+        panel.onQuit = { NSApp.terminate(nil) }
     }
 
-    private func gb(_ bytes: UInt64) -> String {
-        String(format: "%.1f", Double(bytes) / 1_073_741_824)
+    @objc private func togglePanel() {
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        guard let button = statusItem.button else { return }
+        NSApp.activate(ignoringOtherApps: true) // lets the transient popover close on outside clicks
+        panelIsOpen = true
+        processes.reset()
+        _ = panel.view // loads the view (loadViewIfNeeded is macOS 14+)
+        panel.setLoginEnabled(SMAppService.mainApp.status == .enabled)
+        refreshPanel(memory: stats.memory()) // first process sample: memory is ready, CPU needs a second one
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        perform(#selector(refreshSoon), with: nil, afterDelay: 1, inModes: [.common])
     }
 
-    private func swap(_ bytes: UInt64) -> String {
-        let mb = Double(bytes) / 1_048_576
-        return mb >= 1024 ? String(format: "%.1f GB", mb / 1024) : String(format: "%.0f MB", mb)
+    @objc private func refreshSoon() {
+        guard panelIsOpen else { return }
+        refreshPanel(memory: stats.memory())
+    }
+
+    @objc private func refreshAfterQuit() {
+        guard panelIsOpen else { return }
+        refreshPanel(memory: stats.memory())
+    }
+
+    private var lastApps: [AppUsage] = []
+
+    private func refreshPanel(memory: MemoryUsage?, sampleProcesses: Bool = true) {
+        panel.update(cpu: lastCPU, memory: memory, pressure: stats.pressure(), swapBytes: stats.swapUsed())
+        if sampleProcesses { lastApps = processes.sample() }
+        panel.update(apps: lastApps)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        panelIsOpen = false
+        lastApps = []
+        processes.reset() // nothing about other processes is kept while the panel is closed
+        NSObject.cancelPreviousPerformRequests(withTarget: self)
     }
 
     // MARK: - Launch at login
 
-    @objc private func toggleLogin() {
+    private func toggleLogin() {
         let service = SMAppService.mainApp
         do {
             if service.status == .enabled {
@@ -202,5 +201,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if service.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()
         }
+        panel.setLoginEnabled(service.status == .enabled)
     }
 }

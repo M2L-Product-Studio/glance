@@ -3,11 +3,16 @@
 set -euo pipefail
 VERSION="$1"
 SHA="$2"
+NOTES_FILE="$(dirname "$0")/../docs/releases/$VERSION.md"
+WHATS_NEW=""
+[[ -f "$NOTES_FILE" ]] && WHATS_NEW="$(cat "$NOTES_FILE")"
 
 cat <<EOF
 <p align="center"><img src="https://raw.githubusercontent.com/M2L-Product-Studio/glance/v$VERSION/assets/logo.png" width="96" alt="Glance"></p>
 
 **CPU and RAM at a glance, right in your macOS menu bar.** A product by [M2L Product Studio](https://m2l.studio).
+
+$WHATS_NEW
 
 ## Install
 

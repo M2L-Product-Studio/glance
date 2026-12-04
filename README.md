@@ -26,7 +26,8 @@ A product by [M2L Product Studio](https://m2l.studio)
 Most system monitors do a lot: graphs, sensors, network, disks, widgets. Glance does one thing.
 It shows how busy your CPU is and how much memory you're using, and it stays out of the way.
 
-- **Just numbers.** `CPU 12%  RAM 68%` in the menu bar. Click for the details.
+- **Just numbers.** `CPU 12%  RAM 68%` in the menu bar.
+- **What's using it.** Click for a panel with the apps using the most CPU or memory, helper processes grouped under their app, and a button to quit an app on hover.
 - **Native and tiny.** Pure AppKit, no Electron, no SwiftUI, no frameworks to download. The binary is ~160 KB.
 - **Reads straight from the kernel.** Mach `host_statistics` and `sysctl`. No spawning `top` or `vm_stat`.
 - **Memory the way Activity Monitor counts it.** Used = App + Wired + Compressed, plus memory pressure and swap.
@@ -85,6 +86,7 @@ Measured on an Apple Silicon Mac running macOS 27:
 | Memory | ~20 MB |
 | CPU, values steady | ~0.3% |
 | CPU, values changing, 3 displays | ~1% |
+| Extra while the panel is open | ~5 ms per sample, every 2 s |
 
 Almost all of the CPU cost is macOS redrawing the menu bar item, not reading stats.
 It grows with the number of displays, because every display has its own copy of the menu bar.
@@ -93,6 +95,8 @@ To keep it down, Glance:
 - redraws only when a displayed number actually changes,
 - ignores CPU jitter under 3 points (catching up within 10 s),
 - hands the menu bar a pre-rendered bitmap for each screen scale, so nothing gets resampled.
+
+The list of apps is only collected while the panel is open. When it closes, Glance drops everything it knew about other processes.
 
 The sampling interval lives in [`AppDelegate.swift`](Sources/Glance/AppDelegate.swift) (`interval`, 2 s by default).
 
@@ -104,13 +108,20 @@ The sampling interval lives in [`AppDelegate.swift`](Sources/Glance/AppDelegate.
 | Memory used   | `host_statistics64(HOST_VM_INFO64)`: (internal − purgeable) + wired + compressor pages |
 | Pressure      | `sysctl kern.memorystatus_vm_pressure_level`                         |
 | Swap          | `sysctl vm.swapusage`                                               |
+| Top apps      | `proc_listallpids` + `proc_pid_rusage`: memory footprint (like Activity Monitor) and CPU time delta, as a share of the whole machine |
+| App grouping  | The process's responsible app, falling back to its parent chain    |
+
+Only your own processes are readable without admin rights, so system daemons running as root are not in the list.
 
 ```
 Sources/Glance/
 ├── main.swift          # App entry point (accessory app, no Dock icon)
-├── AppDelegate.swift   # Menu bar item, timer, menu
-├── StatsView.swift     # The details block inside the menu
-└── SystemStats.swift   # Kernel reads for CPU, memory, pressure, swap
+├── AppDelegate.swift          # Menu bar item, timer, panel
+├── PanelViewController.swift  # The panel: summary, CPU / Memory switch, top apps
+├── AppRowView.swift           # One app row, with the quit button on hover
+├── ProcessMonitor.swift       # Per-process CPU and memory, grouped by app
+├── StatsView.swift            # Label / value rows of the summary
+└── SystemStats.swift          # Kernel reads for CPU, memory, pressure, swap
 ```
 
 ## Contributing
